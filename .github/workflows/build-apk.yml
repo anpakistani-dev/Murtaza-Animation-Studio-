@@ -10,39 +10,34 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Auto-Extract Project ZIP
+      - name: Auto-Extract & Patch Chaquopy Wheels
         run: |
-          echo "=== REPO FILES ==="
-          ls -la
           ZIP_FILE=$(find . -maxdepth 2 -iname "*.zip" | head -n 1)
           if [ -n "$ZIP_FILE" ]; then
-            echo "Unzipping: $ZIP_FILE"
             mkdir -p project_src
             unzip -o "$ZIP_FILE" -d project_src
           fi
           GRADLE_FILE=$(find . -name "settings.gradle.kts" -o -name "settings.gradle" | head -n 1)
-          if [ -z "$GRADLE_FILE" ]; then
-            echo "ERROR: settings.gradle.kts not found anywhere!"
-            find . -maxdepth 4
-            exit 1
-          fi
           PROJ_DIR=$(dirname "$GRADLE_FILE")
-          echo "Found Gradle project in: $PROJ_DIR"
           echo "PROJ_DIR=$PROJ_DIR" >> $GITHUB_ENV
+          sed -i 's/version = "3.11"/version = "3.8"/g' "$PROJ_DIR/app/build.gradle.kts"
+          sed -i 's/opencv-python-headless/opencv-python/g' "$PROJ_DIR/app/build.gradle.kts"
+          echo "=== PATCHED CHAQUOPY BLOCK ==="
+          grep -A 8 "chaquopy {" "$PROJ_DIR/app/build.gradle.kts"
       - uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
           java-version: '17'
       - uses: actions/setup-python@v5
         with:
-          python-version: '3.11'
+          python-version: '3.8'
       - uses: gradle/actions/setup-gradle@v3
         with:
           gradle-version: '8.7'
       - name: Build Debug APK
         run: |
           cd "$PROJ_DIR"
-          gradle assembleDebug --stacktrace
+          gradle assembleDebug
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
